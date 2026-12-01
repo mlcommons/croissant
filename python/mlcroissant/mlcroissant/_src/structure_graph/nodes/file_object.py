@@ -11,6 +11,11 @@ from mlcroissant._src.structure_graph.base_node import Node
 from mlcroissant._src.structure_graph.nodes.source import Source
 
 
+def _cast_content_size(size: str | int | None) -> str | None:
+    """Represent byte counts as schema.org Text, including zero-byte files."""
+    return str(size) if size is not None else None
+
+
 def _is_source(ctx, jsonld):
     return (
         jsonld.get("@type") == constants.ML_COMMONS_SOURCE(ctx)
@@ -45,12 +50,13 @@ class FileObject(Node):
         url=SDO.contentUrl,
     )
     content_size: str | None = mlc_dataclasses.jsonld_field(
+        cast_fn=_cast_content_size,
         default=None,
         description=(
             "File size in (mega/kilo/...)bytes. Defaults to bytes if a unit is not"
             " specified."
         ),
-        input_types=[SDO.Text],
+        input_types=[SDO.Text, SDO.Integer],
         url=SDO.contentSize,
     )
     contained_in: list[str | Source] | None = mlc_dataclasses.jsonld_field(
