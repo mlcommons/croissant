@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import dataclasses
 import inspect
-import os
 import re
 from typing import Any, Callable
 
@@ -522,7 +521,7 @@ def _compact_jsonld_value(ctx: Context, value: Any) -> Any:
     if isinstance(value, (str, term.URIRef)):
         value_str = str(value)
         # Handle local base IRI.
-        base_iri = f"file://{os.getcwd()}/{constants.BASE_IRI}"
+        base_iri = ctx.rdf.local_base_iri
         if value_str.startswith(base_iri):
             return value_str[len(base_iri) :]
         return ctx.rdf.shorten_value(value_str)
