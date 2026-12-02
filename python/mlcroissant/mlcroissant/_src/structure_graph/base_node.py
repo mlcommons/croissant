@@ -31,6 +31,8 @@ _MAX_NAME_LENGTH = 255
 # This could also be an attribute of JsonldField:
 _LIST_FIELDS = {"distribution", "fields", "record_sets"}
 _MISSING_JSONLD_TYPE = "__MISSING_JSONLD_TYPE__"
+# JSON-LD keywords, which are never extra properties.
+_JSONLD_KEYWORDS = frozenset({"@type", "@id", "@context"})
 MATCHING_TYPES = {
     SDO.Boolean: bool,
     SDO.Date: str,
@@ -406,10 +408,11 @@ class Node:
                 kwargs[field.name] = value
         # Collect extra properties.
         extra_properties = {}
+        known_keys = {
+            field.call_url(ctx) for field in mlc_dataclasses.jsonld_fields(cls)
+        } | _JSONLD_KEYWORDS
         for key, value in jsonld.items():
-            if key not in [
-                field.call_url(ctx) for field in mlc_dataclasses.jsonld_fields(cls)
-            ] and key not in ["@type", "@id", "@context"]:
+            if key not in known_keys:
                 # Shorten key if possible.
                 short_key = ctx.rdf.shorten_key(key)
                 extra_properties[short_key] = _compact_jsonld_value(ctx, value)
