@@ -112,11 +112,6 @@ class OptionalDependencies(object):
         return _try_import("tifffile", package_name="Tifffile")
 
     @cached_class_property
-    def jsonpath_rw(cls) -> types.ModuleType:
-        """Cached jsonpath_rw module."""
-        return _try_import("jsonpath_rw", package_name="jsonpath-rw")
-
-    @cached_class_property
     def jmespath(cls) -> types.ModuleType:
         """Cached jmespath module."""
         return _try_import("jmespath", package_name="jmespath")

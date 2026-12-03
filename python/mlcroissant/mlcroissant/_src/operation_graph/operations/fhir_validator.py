@@ -1,5 +1,6 @@
 """Optional FHIR validation support."""
 
+import importlib
 from typing import Any
 
 from mlcroissant._src.core.optional import deps
@@ -32,8 +33,12 @@ class FhirValidator:
         # Get resource class (cached)
         if resource_type not in self._resource_classes:
             module_path = f"fhir.resources.{resource_type.lower()}"
-            module = __import__(module_path, fromlist=[resource_type])
-            self._resource_classes[resource_type] = getattr(module, resource_type)
+            try:
+                module = importlib.import_module(module_path)
+                resource_class = getattr(module, resource_type)
+            except (ImportError, AttributeError) as e:
+                raise ValueError(f"Unknown FHIR resourceType: {resource_type!r}") from e
+            self._resource_classes[resource_type] = resource_class
 
         # Validate using Pydantic model
         resource_class = self._resource_classes[resource_type]
