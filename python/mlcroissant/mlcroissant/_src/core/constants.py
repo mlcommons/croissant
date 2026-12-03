@@ -246,6 +246,7 @@ class EncodingFormat:
     MP3 = "audio/mpeg"
     MP4 = "video/mp4"
     PARQUET = "application/x-parquet"
+    VND_PARQUET = "application/vnd.apache.parquet"
     PNG = "image/png"
     TAR = "application/x-tar"
     TEXT = "text/plain"

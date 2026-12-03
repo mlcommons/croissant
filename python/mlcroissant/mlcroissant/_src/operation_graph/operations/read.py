@@ -186,7 +186,10 @@ class Read(Operation):
                         })
                 elif encoding_format == EncodingFormat.JSON_LINES:
                     return pd.read_json(read_file, lines=True)
-                elif encoding_format == EncodingFormat.PARQUET:
+                elif encoding_format in {
+                    EncodingFormat.PARQUET,
+                    EncodingFormat.VND_PARQUET,
+                }:
                     try:
                         df = pd.read_parquet(read_file)
                         # Sometimes the author already set an index in Parquet, so we
