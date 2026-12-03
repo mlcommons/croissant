@@ -2,6 +2,7 @@
 
 import gzip
 import io
+import json
 import pathlib
 import pickle
 import tempfile
@@ -234,3 +235,83 @@ def test_read_gzipped_csv(tmpdir, filename):
     df = operation.call(Path(filepath=filepath, fullpath=pathlib.PurePath()))
     assert df["a"].tolist() == [1]
     assert df["b"].tolist() == [2]
+
+
+def _write_ndjson(filepath: epath.Path, records: list[dict], gzipped: bool = False):
+    content = "\n".join(json.dumps(record) for record in records) + "\n"
+    if gzipped:
+        with gzip.open(filepath, "wt") as f:
+            f.write(content)
+    else:
+        filepath.write_text(content)
+
+
+def _read_with_json_paths(
+    folder: epath.Path, filepath: epath.Path, encoding_format, json_paths
+) -> pd.DataFrame:
+    fields = tuple(
+        create_test_field(source=Source(extract=Extract(json_path=json_path)))
+        for json_path in json_paths
+    )
+    operation = Read(
+        operations=operations(),
+        node=create_test_file_object(encoding_formats=[encoding_format]),
+        folder=folder,
+        fields=fields,
+    )
+    df = operation.call(Path(filepath=filepath, fullpath=pathlib.PurePath()))
+    return df[list(json_paths)]
+
+
+@pytest.mark.parametrize("gzipped", [False, True])
+def test_read_fhir_ndjson(tmpdir, gzipped):
+    tmpdir = epath.Path(tmpdir)
+    filepath = tmpdir / "patient.ndjson"
+    _write_ndjson(
+        filepath,
+        [
+            {"resourceType": "Patient", "id": "p1", "name": [{"family": "A"}]},
+            {"resourceType": "Patient", "id": "p2", "name": [{"family": "B"}]},
+        ],
+        gzipped=gzipped,
+    )
+    df = _read_with_json_paths(
+        tmpdir,
+        filepath,
+        EncodingFormat.FHIR,
+        ["$.id", "$.name[*].family", "$..family"],
+    )
+    assert df.to_dict("list") == {
+        "$.id": ["p1", "p2"],
+        "$.name[*].family": ["A", "B"],
+        "$..family": ["A", "B"],
+    }
+
+
+def test_read_fhir_validation_with_env_var(tmpdir, monkeypatch):
+    pytest.importorskip("fhir.resources")
+    tmpdir = epath.Path(tmpdir)
+    filepath = tmpdir / "patient.ndjson"
+    _write_ndjson(filepath, [{"resourceType": "Patient", "notAField": 1}])
+
+    # Without the env var, resources are not validated.
+    monkeypatch.delenv("CROISSANT_VALIDATE_FHIR", raising=False)
+    df = _read_with_json_paths(tmpdir, filepath, EncodingFormat.FHIR, ["$.notAField"])
+    assert df["$.notAField"].tolist() == [1]
+
+    # With the env var, invalid resources raise.
+    monkeypatch.setenv("CROISSANT_VALIDATE_FHIR", "1")
+    with pytest.raises(ValueError, match="notAField"):
+        _read_with_json_paths(tmpdir, filepath, EncodingFormat.FHIR, ["$.notAField"])
+
+
+def test_read_json_still_uses_jsonpath_rw(tmpdir):
+    # application/json keeps parse_json_content (jsonpath_rw) semantics.
+    tmpdir = epath.Path(tmpdir)
+    filepath = tmpdir / "file.json"
+    filepath.write_text(json.dumps({"a-b": 1, "x": {"y": [3]}}))
+    df = _read_with_json_paths(
+        tmpdir, filepath, EncodingFormat.JSON, ["$['a-b']", "$.x.y"]
+    )
+    # Unlike the FHIR reader, single-item lists are not unwrapped.
+    assert df.to_dict("list") == {"$['a-b']": [1], "$.x.y": [[3]]}

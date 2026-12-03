@@ -5,6 +5,7 @@ import enum
 import gzip
 import io
 import json
+import os
 import pathlib
 from typing import Any
 
@@ -20,6 +21,7 @@ from mlcroissant._src.core.path import Path
 from mlcroissant._src.operation_graph.base_operation import Operation
 from mlcroissant._src.operation_graph.operations.download import is_url
 from mlcroissant._src.operation_graph.operations.extract import is_gzip
+from mlcroissant._src.operation_graph.operations.parse_json import JsonlReader
 from mlcroissant._src.operation_graph.operations.parse_json import parse_json_content
 from mlcroissant._src.structure_graph.nodes.field import Field
 from mlcroissant._src.structure_graph.nodes.file_object import FileObject
@@ -186,6 +188,17 @@ class Read(Operation):
                         })
                 elif encoding_format == EncodingFormat.JSON_LINES:
                     return pd.read_json(read_file, lines=True)
+                elif encoding_format == EncodingFormat.FHIR:
+                    # FHIR resources are read as newline-delimited JSON (FHIR Bulk
+                    # Data / NDJSON). Set CROISSANT_VALIDATE_FHIR=1 to validate each
+                    # resource against the HL7 FHIR schemas (needs fhir.resources).
+                    validate_fhir = os.getenv(
+                        "CROISSANT_VALIDATE_FHIR", ""
+                    ).lower() in ("1", "true")
+                    reader = JsonlReader(self.fields, validate_fhir=validate_fhir)
+                    if reading_method == ReadingMethod.JSON:
+                        return reader.parse(read_file)
+                    return reader.raw(read_file)
                 elif encoding_format == EncodingFormat.PARQUET:
                     try:
                         df = pd.read_parquet(read_file)
