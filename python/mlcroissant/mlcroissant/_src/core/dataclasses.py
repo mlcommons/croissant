@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping, Sequence
 import dataclasses
+import functools
 import inspect
 from typing import Any, Callable, cast, Literal, TypedDict, Union
 
@@ -183,21 +184,40 @@ def jsonld_field(
 
 def jsonld_fields(cls_or_instance) -> Iterator[JsonldField]:
     """Filters the JSON-LD fields."""
-    for field in dataclasses.fields(cls_or_instance):
-        if hasattr(cls_or_instance, "ctx"):
-            ctx = getattr(cls_or_instance, "ctx")
-            versions = field.metadata.get("versions") or set()
-            if isinstance(ctx, Context) and ctx.conforms_to not in versions:
-                # The field is not to be used with the current version of Croissant:
-                continue
-        metadata = cast(Metadata, field.metadata)
-        if metadata:
-            yield JsonldField(
-                default=field.default,
-                default_factory=field.default_factory,
-                name=field.name,
-                metadata=metadata,
-            )
+    ctx = getattr(cls_or_instance, "ctx", None)
+    cls = (
+        cls_or_instance if isinstance(cls_or_instance, type) else type(cls_or_instance)
+    )
+    if isinstance(ctx, Context):
+        return iter(_jsonld_fields_for_version(cls, ctx.conforms_to))
+    return iter(_all_jsonld_fields(cls))
+
+
+@functools.cache
+def _all_jsonld_fields(cls) -> tuple[JsonldField, ...]:
+    """All the JSON-LD fields of a class, computed once."""
+    return tuple(
+        JsonldField(
+            default=field.default,
+            default_factory=field.default_factory,
+            name=field.name,
+            metadata=cast(Metadata, field.metadata),
+        )
+        for field in dataclasses.fields(cls)
+        if field.metadata
+    )
+
+
+@functools.cache
+def _jsonld_fields_for_version(
+    cls, version: CroissantVersion
+) -> tuple[JsonldField, ...]:
+    """The JSON-LD fields of a class used by a Croissant version, computed once."""
+    return tuple(
+        field
+        for field in _all_jsonld_fields(cls)
+        if version in (field.versions or set())
+    )
 
 
 @dataclass_transform(
