@@ -23,7 +23,6 @@ dependencies = [
   "absl-py",
   "etils[epath]>=1.7.0",
   "jinja2",
-  "jmespath",
   "jsonpath-rw",
   "networkx",
   "pandas",
@@ -54,6 +53,7 @@ dev = [
   "mlcroissant[git]",
   "mlcroissant[image]",
   "mlcroissant[dicom]",
+  "mlcroissant[fhir]",
   "mlcroissant[parquet]",
   "mypy",
   "pyflakes",
@@ -73,7 +73,7 @@ beam = [
 git = ["GitPython"]
 image = ["Pillow"]
 dicom = ["pydicom>=2.4.0"]
-fhir = ["fhir.resources>=7.1.0"]
+fhir = ["fhir.resources>=7.1.0", "jmespath"]
 parquet = ["pyarrow"]
 
 [project.scripts]

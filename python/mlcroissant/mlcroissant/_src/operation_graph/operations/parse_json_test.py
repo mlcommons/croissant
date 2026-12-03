@@ -4,9 +4,10 @@ import io
 import json
 
 import pandas as pd
+import pytest
 
+from mlcroissant._src.operation_graph.operations.parse_json import _compile_json_path
 from mlcroissant._src.operation_graph.operations.parse_json import JsonlReader
-from mlcroissant._src.operation_graph.operations.parse_json import JsonReader
 from mlcroissant._src.operation_graph.operations.parse_json import parse_json_content
 from mlcroissant._src.structure_graph.nodes.source import Extract
 from mlcroissant._src.structure_graph.nodes.source import Source
@@ -40,45 +41,32 @@ def test_parse_json():
     pd.testing.assert_frame_equal(parse_json_content(json, fields), expected_df)
 
 
-def test_jsonreader_parse():
-    # JsonReader.parse should produce one row per jsonpath match (like COCO).
-    field1 = create_test_field(
-        source=Source(extract=Extract(json_path="$.annotations[*].id"))
-    )
-    field2 = create_test_field(
-        source=Source(extract=Extract(json_path="$.annotations[*].bbox"))
-    )
-    fields = (field1, field2)
-    data = {
-        "annotations": [
-            {"id": 1, "bbox": [10.0, 20.0, 30.0, 40.0]},
-            {"id": 2, "bbox": [50.0, 60.0, 70.0, 80.0]},
-        ]
-    }
-    raw_str = json.dumps(data)
-    fh = io.StringIO(raw_str)
-    reader = JsonReader(fields=fields)
-    df = reader.parse(fh)
-    expected = pd.DataFrame({
-        "$.annotations[*].id": [1, 2],
-        "$.annotations[*].bbox": [[10.0, 20.0, 30.0, 40.0], [50.0, 60.0, 70.0, 80.0]],
-    })
+def test_parse_json_content_keeps_jsonpath_semantics():
+    # parse_json_content (used for application/json) must keep jsonpath_rw
+    # semantics: bracketed keys work and list values are not unwrapped.
+    field1 = create_test_field(source=Source(extract=Extract(json_path="$['a-b']")))
+    field2 = create_test_field(source=Source(extract=Extract(json_path="$.x.y")))
+    df = parse_json_content({"a-b": 1, "x": {"y": [2]}}, (field1, field2))
+    expected = pd.DataFrame({"$['a-b']": [1], "$.x.y": [[2]]})
     pd.testing.assert_frame_equal(df, expected)
 
 
-def test_jsonreader_parse_deep():
-    # One row per match for nested paths.
-    field = create_test_field(
-        source=Source(extract=Extract(json_path="$.level1.level2[*].value"))
-    )
-    fields = (field,)
-    json_obj = {"level1": {"level2": [{"value": 100}, {"value": 200}]}}
-    expected_df = pd.DataFrame({"$.level1.level2[*].value": [100, 200]})
-    raw_str = json.dumps(json_obj)
-    fh = io.StringIO(raw_str)
-    reader = JsonReader(fields=fields)
-    df = reader.parse(fh)
-    pd.testing.assert_frame_equal(df, expected_df)
+@pytest.mark.parametrize(
+    ["json_path", "engine"],
+    [
+        ["$.resourceType", "jmespath"],
+        ["$.entry[*].resource.id", "jmespath"],
+        ["$.code.coding[0].code", "jmespath"],
+        ["$..id", "jsonpath"],
+        ["$.a..b", "jsonpath"],
+        ["$['a-b']", "jsonpath"],
+        ["$[0]", "jsonpath"],
+        ["$.items[1:2]", "jsonpath"],
+        ["$", "jsonpath"],
+    ],
+)
+def test_compile_json_path_engine(json_path, engine):
+    assert _compile_json_path(json_path)[0] == engine
 
 
 def test_jsonlreader_raw():
@@ -120,4 +108,17 @@ def test_jsonlreader_deeper_path():
     reader = JsonlReader(fields=fields)
     df = reader.parse(fh)
     expected = pd.DataFrame({"$.meta.detail[*].info": [["a", "b"], "c"]})
+    pd.testing.assert_frame_equal(df, expected)
+
+
+def test_jsonlreader_recursive_descent_fallback():
+    # Paths with `..` are evaluated with jsonpath_rw.
+    field = create_test_field(source=Source(extract=Extract(json_path="$..code")))
+    records = [
+        {"coding": [{"code": "a"}, {"code": "b"}]},
+        {"nested": {"coding": [{"code": "c"}]}},
+    ]
+    fh = io.StringIO("\n".join(json.dumps(rec) for rec in records))
+    df = JsonlReader(fields=(field,)).parse(fh)
+    expected = pd.DataFrame({"$..code": [["a", "b"], "c"]})
     pd.testing.assert_frame_equal(df, expected)
