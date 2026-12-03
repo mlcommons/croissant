@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import dataclasses
 import functools
+import os
 from typing import Any
 
 from absl import logging
 from rdflib import term
 
+from mlcroissant._src.core import constants
 from mlcroissant._src.core.types import Json
 
 
@@ -93,6 +95,11 @@ class Rdf:
                 f" different keys are: {different_keys}"
             )
         return cls(context=context)
+
+    @functools.cached_property
+    def local_base_iri(self) -> str:
+        """`constants.BASE_IRI` resolved against the working directory."""
+        return f"file://{os.getcwd()}/{constants.BASE_IRI}"
 
     @functools.cache
     def reverse_context(self) -> Json:
