@@ -90,12 +90,12 @@ def test_nonhermetic_loading_1_1(dataset_name, record_set_name, num_records, fil
 
 @pytest.mark.nonhermetic
 def test_load_from_huggingface():
-    url = "https://huggingface.co/api/datasets/ylecun/mnist/croissant"
+    url = "https://huggingface.co/api/datasets/zalando-datasets/fashion_mnist/croissant"
     dataset = datasets.Dataset(url)
     has_one_record = False
-    for record in dataset.records(record_set="mnist"):
-        assert record["mnist/label"] == 7
-        assert isinstance(record["mnist/image"], deps.PIL_Image.Image)
+    for record in dataset.records(record_set="fashion_mnist"):
+        assert record["fashion_mnist/label"] == 9
+        assert isinstance(record["fashion_mnist/image"], deps.PIL_Image.Image)
         has_one_record = True
         break
     assert has_one_record, (
