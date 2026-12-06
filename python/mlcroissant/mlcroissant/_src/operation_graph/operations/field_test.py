@@ -372,6 +372,30 @@ def test_extract_lines(separator):
             "2024-12-10",
             False,
         ],
+        # Lines and file contents, which are read as bytes, decoded for the transforms
+        # that consume text. A line a regex doesn't match comes back as text, as a
+        # path does.
+        [
+            b"train1234",
+            Source(transforms=[Transform(regex="(train|val)\\d\\d\\d\\d")]),
+            DataType.TEXT,
+            "train",
+            False,
+        ],
+        [
+            b"foo1234",
+            Source(transforms=[Transform(regex="(train|val)\\d\\d\\d\\d")]),
+            DataType.TEXT,
+            "foo1234",
+            False,
+        ],
+        [
+            b"train 1234",
+            Source(transforms=[Transform(separator=" ")]),
+            DataType.TEXT,
+            ["train", "1234"],
+            True,
+        ],
     ],
 )
 def test_apply_transforms_fn(value, source, data_type, expected_value, repeated):
@@ -379,6 +403,21 @@ def test_apply_transforms_fn(value, source, data_type, expected_value, repeated)
         id="test", name="test", data_types=data_type, source=source, repeated=repeated
     )
     assert field.apply_transforms_fn(value, f) == expected_value
+
+
+def test_apply_format_to_bytes():
+    # `format` consumes text, as the regex and separator transforms do. In the spec,
+    # it's the pattern a value is read with, such as a date's, and a property of the
+    # source rather than a transform. A date read as bytes, such as from a file's
+    # lines, gives what the same date as text gives.
+    f = Field(
+        id="test",
+        name="test",
+        data_types=DataType.DATE,
+        source=Source(transforms=[Transform(format="%Y-%m-%d")]),
+    )
+    assert field.apply_transforms_fn("2024-12-10 12:00:00", f) == "2024-12-10"
+    assert field.apply_transforms_fn(b"2024-12-10 12:00:00", f) == "2024-12-10"
 
 
 def test_apply_multiple_transforms_fn():
