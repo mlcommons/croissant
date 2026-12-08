@@ -34,7 +34,7 @@ def test_make_context():
         "@vocab": "https://schema.org/",
         "citeAs": "cr:citeAs",
         "column": "cr:column",
-        "conformsTo": "dct:conformsTo",
+        "conformsTo": {"@id": "dct:conformsTo", "@type": "@id"},
         "cr": "http://mlcommons.org/croissant/",
         "rai": "http://mlcommons.org/croissant/RAI/",
         "data": {"@id": "cr:data", "@type": "@json"},

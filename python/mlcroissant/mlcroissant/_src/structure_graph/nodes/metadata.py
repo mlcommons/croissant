@@ -19,6 +19,7 @@ from mlcroissant._src.core.issues import ValidationError
 from mlcroissant._src.core.json_ld import expand_jsonld
 from mlcroissant._src.core.json_ld import remove_empty_values
 from mlcroissant._src.core.json_ld import sort_dict
+from mlcroissant._src.core.rdf import iri_or_text
 from mlcroissant._src.core.rdf import Rdf
 from mlcroissant._src.core.types import Json
 from mlcroissant._src.core.url import is_url
@@ -72,7 +73,10 @@ class Metadata(Node):
             " valid CroissantVersion for validation. Note that, to use mlcroissant, at"
             " least one valid CroissantVersion should be provided."
         ),
-        input_types=[SDO.Text],
+        from_jsonld=lambda _, values: [
+            iri_or_text(value)
+            for value in (values if isinstance(values, list) else [values])
+        ],
         url=constants.DCTERMS_CONFORMS_TO,
     )
     creators: list[Organization | Person] = mlc_dataclasses.jsonld_field(
