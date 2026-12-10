@@ -63,13 +63,14 @@ def test_checks_not_performed_for_live_dataset(conforms_to, field_uuid):
 
 
 @pytest.mark.parametrize(
-    ["encoding"],
+    ["encoding", "content_size"],
     [
-        ["text/csv"],
-        ["text/tab-separated-values"],
+        ["text/csv", 0],
+        ["text/csv", 7915913],
+        ["text/tab-separated-values", "2 KB"],
     ],
 )
-def test_from_jsonld(encoding):
+def test_from_jsonld(encoding, content_size):
     ctx = Context()
     jsonld = {
         "@type": constants.SCHEMA_ORG_FILE_OBJECT(ctx),
@@ -77,6 +78,7 @@ def test_from_jsonld(encoding):
         constants.SCHEMA_ORG_NAME: "foo",
         constants.SCHEMA_ORG_DESCRIPTION: "bar",
         constants.SCHEMA_ORG_CONTENT_URL: "https://mlcommons.org",
+        constants.SCHEMA_ORG_CONTENT_SIZE: content_size,
         constants.SCHEMA_ORG_ENCODING_FORMAT: encoding,
         constants.SCHEMA_ORG_SHA256: (
             "48a7c257f3c90b2a3e529ddd2cca8f4f1bd8e49ed244ef53927649504ac55354"
@@ -88,6 +90,7 @@ def test_from_jsonld(encoding):
     assert file_object.id == "foo_id"
     assert file_object.description == "bar"
     assert file_object.content_url == "https://mlcommons.org"
+    assert file_object.to_json()["contentSize"] == str(content_size)
     assert file_object.encoding_formats == [encoding]
     assert (
         file_object.sha256
