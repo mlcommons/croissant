@@ -46,6 +46,8 @@ def _apply_transform_fn(value: Any, transform: Transform, field: Field) -> Any:
         source_regex = re.compile(transform.regex)
         if isinstance(value, pathlib.PurePath):
             value = os.fspath(value)
+        elif isinstance(value, bytes):
+            value = value.decode("utf-8")
         match = source_regex.match(value)
         if match is None:
             logging.warning(f"Could not match {source_regex} in {value}")
@@ -60,10 +62,14 @@ def _apply_transform_fn(value: Any, transform: Transform, field: Field) -> Any:
         return None
     elif transform.format is not None:
         if field.data_type is pd.Timestamp:
+            if isinstance(value, bytes):
+                value = value.decode("utf-8")
             return pd.Timestamp(value).strftime(transform.format)
         else:
             raise ValueError(f"`format` only applies to dates. Got {field.data_type}")
     elif transform.separator is not None:
+        if isinstance(value, bytes):
+            value = value.decode("utf-8")
         return value.split(transform.separator)
     elif transform.sampling_rate is not None:
         return deps.librosa.resample(y=value, target_sr=transform.sampling_rate)
