@@ -318,6 +318,21 @@ def test_extract_lines(separator):
             assert result == expected
 
 
+def test_extract_lines_from_an_empty_table():
+    # A manifest line whose file the FileSet filters out, eg. a .csv in a FileSet of
+    # .txt files, leaves an empty table.
+    f = Field(
+        id="test",
+        name="test",
+        data_types=DataType.TEXT,
+        source=Source(
+            file_object="file_id", extract=Extract(file_property=FileProperty.lines)
+        ),
+    )
+    df = pd.DataFrame({FileProperty.filepath: []})
+    assert field._extract_value(df, f).empty
+
+
 @pytest.mark.parametrize(
     ["value", "source", "data_type", "expected_value", "repeated"],
     [

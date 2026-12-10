@@ -171,6 +171,8 @@ def _extract_lines(row: pd.Series) -> pd.Series:
 
 def _extract_value(df: pd.DataFrame, field: Field) -> pd.DataFrame:
     """Extracts the value according to the field rules."""
+    if df.empty:
+        return df
     source = field.source
     if not source:
         return df
