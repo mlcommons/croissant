@@ -174,6 +174,7 @@ def recursively_populate_jsonld(
             "Unsupported type for entry_node. Please, open an issue on GitHub to"
             f" handle: {type(entry_node)}"
         )
+    default_language = context.get("@language")
     for key, value in entry_node.copy().items():
         if key == "@type" and isinstance(value, list):
             entry_node[key] = term.URIRef(value[0])
@@ -184,8 +185,7 @@ def recursively_populate_jsonld(
                     len(value) == 1
                     and isinstance(value[0], dict)
                     and "@value" in value[0]
-                    and value[0].get("@language", context["@language"])
-                    == context["@language"]
+                    and value[0].get("@language", default_language) == default_language
                 ):
                     value = value[0]["@value"]
                 elif all(isinstance(v, dict) and "@language" in v for v in value):
