@@ -10,6 +10,7 @@ from etils import epath
 import networkx as nx
 
 from mlcroissant._src.core.issues import Issues
+from mlcroissant._src.core.rdf import iri_or_text
 from mlcroissant._src.core.rdf import Rdf
 
 _CONFORMS_TO_ERROR = (
@@ -37,14 +38,14 @@ class CroissantVersion(enum.Enum):
             if isinstance(jsonld, list):
                 for conforms_to in jsonld:
                     try:
-                        return CroissantVersion(conforms_to)
+                        return CroissantVersion(iri_or_text(conforms_to))
                     except ValueError:
                         pass
                 ctx.issues.add_error(_CONFORMS_TO_ERROR + f" Got: {jsonld}")
                 return CroissantVersion.V_0_8
             else:
                 try:
-                    return CroissantVersion(jsonld)
+                    return CroissantVersion(iri_or_text(jsonld))
                 except ValueError:
                     ctx.issues.add_error(_CONFORMS_TO_ERROR + f" Got: {jsonld}")
                     return CroissantVersion.V_0_8

@@ -28,7 +28,7 @@ def make_context(ctx=None, **kwargs):
         "arrayShape": "cr:arrayShape" if ctx is not None and ctx.is_v1_1() else None,
         "citeAs": "cr:citeAs",
         "column": "cr:column",
-        "conformsTo": "dct:conformsTo",
+        "conformsTo": {"@id": "dct:conformsTo", "@type": "@id"},
         "containedIn": "cr:containedIn" if ctx is not None and ctx.is_v1_1() else None,
         "cr": "http://mlcommons.org/croissant/",
         "rai": "http://mlcommons.org/croissant/RAI/",
@@ -71,6 +71,17 @@ def make_context(ctx=None, **kwargs):
         **kwargs,
     }
     return {key: value for key, value in context.items() if value is not None}
+
+
+def iri_or_text(value: Any) -> Any:
+    """Returns the IRI of a node reference (`{"@id": ...}`), or the value itself.
+
+    A term typed `"@type": "@id"` in the @context (like `conformsTo`) is expanded to
+    a node reference rather than to a string.
+    """
+    if isinstance(value, dict) and "@id" in value:
+        return value["@id"]
+    return value
 
 
 @dataclasses.dataclass(eq=False, repr=False)

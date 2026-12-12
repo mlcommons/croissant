@@ -6,12 +6,14 @@ from typing import Any
 from unittest import mock
 
 import pytest
+import rdflib
 from rdflib.namespace import SDO
 
 from mlcroissant._src.core import constants
 from mlcroissant._src.core.context import Context
 from mlcroissant._src.core.context import CroissantVersion
 from mlcroissant._src.core.issues import ValidationError
+from mlcroissant._src.core.rdf import make_context
 from mlcroissant._src.structure_graph.base_node import Node
 from mlcroissant._src.structure_graph.nodes.creative_work import CreativeWork
 from mlcroissant._src.structure_graph.nodes.field import Field
@@ -219,3 +221,33 @@ def test_parents_are_defined():
         set([p.uuid for p in subfield.parents])
     )
     assert {record_set.uuid}.issubset(set([p.uuid for p in field.parents]))
+
+
+@pytest.mark.parametrize(
+    "conforms_to", [CroissantVersion.V_1_0, CroissantVersion.V_1_1]
+)
+def test_conforms_to_is_an_iri(conforms_to: CroissantVersion):
+    profile = "https://example.org/profile/1.0"
+    ctx = Context(conforms_to=conforms_to)
+    metadata = Metadata.from_json(
+        ctx=ctx,
+        json_={
+            "@context": make_context(ctx),
+            "@type": "sc:Dataset",
+            "conformsTo": [conforms_to.value, profile],
+            "name": "dummy",
+            "description": "Dummy description.",
+            "url": "https://example.org/dummy",
+        },
+    )
+    assert not ctx.issues.errors
+    assert metadata.ctx.conforms_to == conforms_to
+    assert metadata.conforms_to == [conforms_to.value, profile]
+
+    jsonld = metadata.to_json()
+    assert jsonld["conformsTo"] == [conforms_to.value, profile]
+    graph = rdflib.Graph().parse(data=jsonld, format="json-ld")
+    assert set(graph.objects(predicate=constants.DCTERMS_CONFORMS_TO)) == {
+        rdflib.URIRef(conforms_to.value),
+        rdflib.URIRef(profile),
+    }

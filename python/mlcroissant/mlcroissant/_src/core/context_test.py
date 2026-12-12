@@ -21,6 +21,18 @@ from mlcroissant._src.core.context import CroissantVersion
             "http://mlcommons.org/croissant/1.0",
             CroissantVersion.V_1_0,
         ],
+        # With `"@type": "@id"` in the @context, conformsTo is a node reference:
+        [
+            {"@id": "http://mlcommons.org/croissant/1.1"},
+            CroissantVersion.V_1_1,
+        ],
+        [
+            [
+                {"@id": "http://myorg/coolspec/0.1b"},
+                {"@id": "http://mlcommons.org/croissant/1.0"},
+            ],
+            CroissantVersion.V_1_0,
+        ],
     ],
 )
 def test_croissant_version_from_jsonld(jsondl_conforms_to, expected_conforms_to):
