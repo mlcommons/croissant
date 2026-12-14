@@ -234,3 +234,21 @@ def test_read_gzipped_csv(tmpdir, filename):
     df = operation.call(Path(filepath=filepath, fullpath=pathlib.PurePath()))
     assert df["a"].tolist() == [1]
     assert df["b"].tolist() == [2]
+
+
+@pytest.mark.parametrize(
+    "encoding_format", [EncodingFormat.PARQUET, EncodingFormat.VND_PARQUET]
+)
+def test_read_parquet(tmpdir, encoding_format):
+    tmpdir = epath.Path(tmpdir)
+    filepath = tmpdir / "file.parquet"
+    pd.DataFrame({"a": [1], "b": [2]}).to_parquet(filepath)
+    operation = Read(
+        operations=operations(),
+        node=create_test_file_object(encoding_formats=[encoding_format]),
+        folder=tmpdir,
+        fields=(),
+    )
+    df = operation.call(Path(filepath=filepath, fullpath=pathlib.PurePath()))
+    assert df["a"].tolist() == [1]
+    assert df["b"].tolist() == [2]
