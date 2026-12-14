@@ -1,5 +1,20 @@
-# These owners will be the default owners for everything in the repo.
-# Unless a later match takes precedence,they will be requested for review when someone opens a pull request.
+# Default: require @mlcommons/wg-croissant (covers root config files, new
+# top-level directories, workflows, and docs/spec).
 * @mlcommons/wg-croissant
 
-/CODEOWNERS @mlcommons/staff
+# Existing working directories and top-level Markdown files can be approved by
+# either team:
+/*.md           @mlcommons/wg-croissant @mlcommons/croissant-write
+/croissant-rdf/ @mlcommons/wg-croissant @mlcommons/croissant-write
+/datasets/      @mlcommons/wg-croissant @mlcommons/croissant-write
+/eclair/        @mlcommons/wg-croissant @mlcommons/croissant-write
+/editor/        @mlcommons/wg-croissant @mlcommons/croissant-write
+/health/        @mlcommons/wg-croissant @mlcommons/croissant-write
+/python/        @mlcommons/wg-croissant @mlcommons/croissant-write
+/tasks/         @mlcommons/wg-croissant @mlcommons/croissant-write
+
+# Spec, ontology, and repo/CI config explicitly require @mlcommons/wg-croissant:
+/docs/          @mlcommons/wg-croissant
+/.github/       @mlcommons/wg-croissant
+
+/CODEOWNERS     @mlcommons/staff
