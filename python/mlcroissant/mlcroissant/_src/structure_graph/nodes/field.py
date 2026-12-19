@@ -9,6 +9,7 @@ from typing_extensions import Self
 from mlcroissant._src.core import constants
 from mlcroissant._src.core import dataclasses as mlc_dataclasses
 from mlcroissant._src.core.constants import DataType
+from mlcroissant._src.core.context import Context
 from mlcroissant._src.core.context import CroissantVersion
 from mlcroissant._src.core.data_types import data_types_from_jsonld
 from mlcroissant._src.core.data_types import data_types_to_jsonld
@@ -169,6 +170,28 @@ class Field(Node):
         to_jsonld=lambda _, v: v,
         url=constants.SCHEMA_ORG_VALUE,
     )
+
+    @classmethod
+    def from_jsonld(cls, ctx: Context, jsonld: Any):
+        """Normalize the Croissant 1.1 value property before parsing."""
+        alias = term.URIRef("http://mlcommons.org/croissant/value")
+        canonical = constants.SCHEMA_ORG_VALUE
+
+        if ctx.is_v1_1() and isinstance(jsonld, dict) and alias in jsonld:
+            jsonld = dict(jsonld)
+            alias_value = jsonld.pop(alias)
+
+            if canonical not in jsonld:
+                jsonld[canonical] = alias_value
+            elif (
+                type(jsonld[canonical]) is not type(alias_value)
+                or jsonld[canonical] != alias_value
+            ):
+                ctx.issues.add_error(
+                    "Field defines conflicting schema:value and cr:value values."
+                )
+
+        return super().from_jsonld(ctx, jsonld)
 
     def __post_init__(self):
         """Checks arguments of the node."""
