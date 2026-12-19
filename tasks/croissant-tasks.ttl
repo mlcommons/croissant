@@ -119,6 +119,13 @@ schema:isBasedOn schema:domainIncludes croissant:TaskSolution ;
   schema:rangeIncludes schema:URL, croissant:TaskProblem ;
   rdfs:comment "Required. A reference to the @id of the cr:TaskProblem that this solution addresses. This creates the formal link between the problem and the solution." .
 
+# Optional exact-byte version binding, scoped to the solution.
+croissant:problemSha256 a rdf:Property ;
+  rdfs:label "problemSha256" ;
+  rdfs:comment "Lowercase SHA-256 digest of the exact bytes of the TaskProblem JSON-LD document used by this TaskSolution. The document must contain the TaskProblem identified by schema:isBasedOn." ;
+  schema:domainIncludes croissant:TaskSolution ;
+  schema:rangeIncludes schema:Text .
+
 # Spec Classes
 
 croissant:InputSpec a rdf:Class ;
