@@ -185,6 +185,29 @@ croissant:TaskSolutionShape
 
 
 # -----------------------------------------------------------------------------
+# Optional version binding: only solutions with a pin are targeted.
+croissant:ProblemVersionShape
+  a sh:NodeShape ;
+  sh:targetSubjectsOf croissant:problemSha256 ;
+  sh:class croissant:TaskSolution ;
+  sh:property [
+    sh:path croissant:problemSha256 ;
+    sh:datatype xsd:string ;
+    sh:pattern "^[0-9a-f]{64}$" ;
+    sh:minLength 64 ;
+    sh:maxLength 64 ;
+    sh:maxCount 1 ;
+    sh:message "problemSha256 must be one lowercase hexadecimal SHA-256 digest."
+  ] ;
+  sh:property [
+    sh:path schema:isBasedOn ;
+    sh:nodeKind sh:IRI ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:message "A pinned TaskSolution must identify exactly one TaskProblem."
+  ] .
+
+# -----------------------------------------------------------------------------
 # Spec Shapes
 # -----------------------------------------------------------------------------
 croissant:InputSpecShape

@@ -29,6 +29,35 @@ For example, to test against the included example data:
 python validator.py testdata/valid_solution.jsonld
 ```
 
+### Optional TaskProblem version verification (proposal)
+
+A solution may record `croissant:problemSha256` as a 64-character lowercase
+SHA-256 digest of the exact bytes of the JSON-LD problem document used in
+the evaluation. The pin belongs to the solution, rather than the linked
+problem node. A pinned solution must supply exactly one `schema:isBasedOn`
+IRI. Existing unpinned documents remain valid.
+
+Compute the digest with a tool such as `sha256sum` (or `shasum -a 256`
+on macOS) and put it in the solution at evaluation time. Verify against
+the original problem document with:
+
+```bash
+python validator.py solution.jsonld --problem problem.jsonld
+```
+
+The validator checks SHACL conformance of both documents, checks that the
+linked identifier refers to a declared TaskProblem in the provided document,
+and compares the digest for each pinned solution. Without `--problem`, it
+validates only the shape and syntax, not the problem content. The link is
+not automatically dereferenced. An explicit verification request with no
+pins fails; unpinned solutions are not verified.
+
+This proposal hashes raw file bytes, not RDF semantics: whitespace and key
+order changes alter the digest. It does not pin external contexts, linked
+datasets, or execution dependencies, and does not authenticate the publisher.
+RDF Dataset Canonicalization and revision-pinned identifiers remain design
+alternatives for maintainers to consider.
+
 ## Running Tests
 
 To run the full suite of unit tests, you can use `pytest`:
