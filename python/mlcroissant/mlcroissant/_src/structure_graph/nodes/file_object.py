@@ -138,7 +138,14 @@ class FileObject(Node):
 
         if not self.contained_in:
             self.assert_has_mandatory_properties("content_url")
-            if not self.ctx.is_live_dataset:
-                self.assert_has_exclusive_properties(["md5", "sha256"])
+            # Checksums are recommended, except for live datasets.
+            if (
+                not self.ctx.is_live_dataset
+                and not self.there_exists_at_least_one_property(["md5", "sha256"])
+            ):
+                self.add_warning(
+                    f'Property "{constants.SCHEMA_ORG_SHA256}" is recommended, but does'
+                    " not exist. The content of the file will not be verified."
+                )
 
     JSONLD_TYPE = constants.SCHEMA_ORG_FILE_OBJECT

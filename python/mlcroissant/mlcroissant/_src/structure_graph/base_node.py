@@ -138,23 +138,6 @@ class Node:
                     f" {optional_property}"
                 )
 
-    def assert_has_exclusive_properties(self, *exclusive_properties: list[str]):
-        """Checks a node in the graph for existing properties with constraints.
-
-        Args:
-            exclusive_properties: A list of list of exclusive properties: the current
-                node should have at least one.
-        """
-        for possible_exclusive_properties in exclusive_properties:
-            if not self.there_exists_at_least_one_property(
-                possible_exclusive_properties
-            ):
-                error = (
-                    "At least one of these properties should be defined:"
-                    f" {possible_exclusive_properties}."
-                )
-                self.add_error(error)
-
     def _check_exclusive_properties(self):
         """Checks exclusive properties on the node."""
         fields = {field.name: field for field in mlc_dataclasses.jsonld_fields(self)}
