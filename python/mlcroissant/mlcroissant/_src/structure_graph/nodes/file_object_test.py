@@ -27,15 +27,12 @@ def test_checks_are_performed(conforms_to, field_uuid):
         Node, "assert_has_optional_properties"
     ), mock.patch.object(
         Node, "validate_name"
-    ) as validate_name_mock, mock.patch.object(
-        Node, "assert_has_exclusive_properties"
-    ) as exclusive_mock:
+    ) as validate_name_mock:
         ctx = Context(conforms_to=conforms_to)
         create_test_node(FileObject, ctx=ctx)
         mandatory_mock.assert_has_calls([
             mock.call("encoding_formats", field_uuid), mock.call("content_url")
         ])
-        exclusive_mock.assert_called_once_with(["md5", "sha256"])
         validate_name_mock.assert_called_once()
 
 
@@ -43,23 +40,45 @@ def test_checks_are_performed(conforms_to, field_uuid):
     ["conforms_to", "field_uuid"],
     [[CroissantVersion.V_0_8, "name"], [CroissantVersion.V_1_0, "id"]],
 )
-def test_checks_not_performed_for_live_dataset(conforms_to, field_uuid):
+def test_checks_are_performed_for_live_dataset(conforms_to, field_uuid):
     with mock.patch.object(
         Node, "assert_has_mandatory_properties"
     ) as mandatory_mock, mock.patch.object(
         Node, "assert_has_optional_properties"
     ), mock.patch.object(
         Node, "validate_name"
-    ) as validate_name_mock, mock.patch.object(
-        Node, "assert_has_exclusive_properties"
-    ) as exclusive_mock:
+    ) as validate_name_mock:
         ctx = Context(is_live_dataset=True, conforms_to=conforms_to)
         create_test_node(FileObject, ctx=ctx)
         mandatory_mock.assert_has_calls([
             mock.call("encoding_formats", field_uuid), mock.call("content_url")
         ])
-        exclusive_mock.assert_not_called()
         validate_name_mock.assert_called_once()
+
+
+@pytest.mark.parametrize("conforms_to", CroissantVersion)
+@pytest.mark.parametrize(
+    ["is_live_dataset", "checksum", "warns"],
+    [
+        [False, {}, True],
+        [False, {"md5": "d41d8cd98f00b204e9800998ecf8427e"}, False],
+        [False, {"sha256": "48a7c257f3c90b2a3e529ddd2cca8f4f"}, False],
+        [True, {}, False],
+    ],
+)
+def test_checksum_is_recommended(conforms_to, is_live_dataset, checksum, warns):
+    ctx = Context(conforms_to=conforms_to, is_live_dataset=is_live_dataset)
+    create_test_node(
+        FileObject,
+        ctx=ctx,
+        id="foo",
+        name="foo",
+        content_url="https://mlcommons.org",
+        encoding_formats=["text/csv"],
+        **checksum,
+    )
+    assert not ctx.issues.errors
+    assert any("sha256" in w for w in ctx.issues.warnings) == warns
 
 
 @pytest.mark.parametrize(

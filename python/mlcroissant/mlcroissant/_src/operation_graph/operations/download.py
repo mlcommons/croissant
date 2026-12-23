@@ -149,11 +149,9 @@ class Download(Operation):
         if filepath.is_dir():
             return
         ctx = self.node.ctx
-        # For live datasets which do not specify checksums, we do not check the hash.
-        if ctx.is_live_dataset and not (self.node.md5 or self.node.sha256):
-            logging.info(
-                "Checksums not provided for a live dataset, no hash will be checked."
-            )
+        # Checksums are optional. Without one, there is no hash to check.
+        if not (self.node.md5 or self.node.sha256):
+            logging.info("No checksum provided for %s, no hash is checked.", filepath)
             return
         hash = _get_hash_algorithm(self.node)
         with filepath.open("rb") as f:

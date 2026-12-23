@@ -198,12 +198,18 @@ def dummy_ctx():
     )
 
 
-def test_hashes_are_not_checked_for_live_datasets(dummy_ctx):
+@pytest.mark.parametrize("is_live_dataset", [True, False])
+def test_hashes_are_not_checked_without_checksum(is_live_dataset):
     with tempfile.NamedTemporaryFile(delete=False) as f:
         filepath = f.name
-        metadata = Metadata(ctx=dummy_ctx, name="bar")
+        ctx = Context(
+            conforms_to=CroissantVersion.V_1_0,
+            folder=epath.Path(),
+            is_live_dataset=is_live_dataset,
+        )
+        metadata = Metadata(ctx=ctx, name="bar")
         file_object = create_test_file_object(
-            ctx=dummy_ctx,
+            ctx=ctx,
             name="foo",
             id="file-object",
             content_url=os.fspath(filepath),
