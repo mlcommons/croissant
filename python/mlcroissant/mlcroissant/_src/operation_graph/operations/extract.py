@@ -6,6 +6,7 @@ import logging
 import os
 import shutil
 import tarfile
+import tempfile
 import zipfile
 
 from etils import epath
@@ -66,6 +67,20 @@ def _extract_file(source: epath.Path, target: epath.Path) -> None:
         raise ValueError(f"Unsupported compression method for file: {source}")
 
 
+def _extract_atomically(source: epath.Path, target: epath.Path) -> None:
+    """Extracts `source` so that `target` only exists once extraction succeeded."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=os.fspath(target.parent)) as tmp:
+        staging = epath.Path(tmp) / target.name
+        staging.mkdir()
+        _extract_file(source, staging)
+        try:
+            os.replace(staging, target)
+        except OSError:
+            if not target.exists():
+                raise
+
+
 @dataclasses.dataclass(frozen=True, repr=False)
 class Extract(Operation):
     """Extracts tar/zip and yields the extract Path."""
@@ -79,7 +94,7 @@ class Extract(Operation):
         hashed_url = get_hash(url)
         extract_dir = EXTRACT_PATH / hashed_url
         if not extract_dir.exists():
-            _extract_file(archive_file.filepath, extract_dir)
+            _extract_atomically(archive_file.filepath, extract_dir)
         logging.info(
             "Found directory where data is extracted: %s", os.fspath(extract_dir)
         )

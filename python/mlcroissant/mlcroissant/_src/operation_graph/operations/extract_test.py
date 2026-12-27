@@ -2,11 +2,14 @@
 
 import pathlib
 import tarfile
+import zipfile
 
 from etils import epath
 import pytest
 
 from mlcroissant._src.core.path import get_fullpaths
+from mlcroissant._src.operation_graph.operations import extract
+from mlcroissant._src.operation_graph.operations.extract import _extract_atomically
 from mlcroissant._src.operation_graph.operations.extract import _extract_file
 from mlcroissant._src.operation_graph.operations.extract import Extract
 from mlcroissant._src.tests.nodes import empty_file_object
@@ -77,3 +80,29 @@ def test_extract_tar_file_rejects_traversal_without_data_filter(
         _extract_file(epath.Path(archive), epath.Path(target))
 
     assert not (tmp_path / "evil.txt").exists()
+
+
+def test_failed_extraction_leaves_no_partial_directory(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+):
+    archive = tmp_path / "archive.zip"
+    with zipfile.ZipFile(archive, "w") as handle:
+        handle.writestr("first.txt", "first")
+        handle.writestr("second.txt", "second")
+    target = tmp_path / "extract" / "hash"
+
+    def fail_midway(source, directory):
+        (directory / "first.txt").write_text("first")
+        raise OSError("No space left on device")
+
+    with monkeypatch.context() as context:
+        context.setattr(extract, "_extract_file", fail_midway)
+        with pytest.raises(OSError):
+            _extract_atomically(epath.Path(archive), epath.Path(target))
+
+    assert not target.exists()
+    assert not list(target.parent.iterdir())
+
+    _extract_atomically(epath.Path(archive), epath.Path(target))
+
+    assert sorted(path.name for path in target.iterdir()) == ["first.txt", "second.txt"]
