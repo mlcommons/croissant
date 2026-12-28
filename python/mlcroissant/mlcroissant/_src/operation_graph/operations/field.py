@@ -76,6 +76,13 @@ def _apply_transform_fn(value: Any, transform: Transform, field: Field) -> Any:
     return value
 
 
+def _apply_transform_recursively(value: Any, transform: Transform, field: Field) -> Any:
+    """Applies `transform` to `value`, recursing into lists and numpy arrays."""
+    if isinstance(value, (list, np.ndarray)):
+        return [_apply_transform_recursively(v, transform, field) for v in value]
+    return _apply_transform_fn(value, transform, field)
+
+
 def apply_transforms_fn(value: Any, field: Field) -> Any:
     """Applies all transforms in `source` to `value`."""
     source = field.source
@@ -83,10 +90,7 @@ def apply_transforms_fn(value: Any, field: Field) -> Any:
         return value
     transforms = source.transforms
     for transform in transforms:
-        if isinstance(value, (list, np.ndarray)):
-            value = [_apply_transform_fn(v, transform, field) for v in value]
-        else:
-            value = _apply_transform_fn(value, transform, field)
+        value = _apply_transform_recursively(value, transform, field)
     return value
 
 
@@ -99,7 +103,9 @@ def _cast_value(ctx: Context, value: Any, data_type: type | term.URIRef | None):
     if _is_na(value):
         return value
     elif data_type == DataType.IMAGE_OBJECT:
-        if isinstance(value, deps.PIL_Image.Image):
+        if isinstance(value, (list, np.ndarray)):
+            return [_cast_value(ctx=ctx, value=v, data_type=data_type) for v in value]
+        elif isinstance(value, deps.PIL_Image.Image):
             return value
         elif isinstance(value, bytes):
             try:
@@ -164,9 +170,9 @@ def _extract_lines(row: pd.Series) -> pd.Series:
     """Reads a file line-by-line and outputs a named pd.Series of the lines."""
     path = epath.Path(row[FileProperty.filepath])
     lines = path.open("rb").read().splitlines()
-    return pd.Series({
-        **row, FileProperty.lines: lines, FileProperty.lineNumbers: range(len(lines))
-    })
+    return pd.Series(
+        {**row, FileProperty.lines: lines, FileProperty.lineNumbers: range(len(lines))}
+    )
 
 
 def _extract_value(df: pd.DataFrame, field: Field) -> pd.DataFrame:
@@ -273,9 +279,9 @@ class ReadFields(Operation):
 
                 if self.node.ctx.is_v0():
                     # v0 only supports str names
-                    result[field.name] = (
-                        value  # pytype: disable=container-type-mismatch
-                    )
+                    result[
+                        field.name
+                    ] = value  # pytype: disable=container-type-mismatch
                 else:
                     if field in self.node.fields:
                         result[field.id] = value
