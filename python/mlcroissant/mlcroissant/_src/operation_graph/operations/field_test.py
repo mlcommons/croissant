@@ -1,5 +1,6 @@
 """field_test module."""
 
+import io
 import tempfile
 from unittest import mock
 
@@ -510,3 +511,140 @@ def test_readfields_sets_none_when_source_value_is_nan():
         {"record_set/name": b"alice"},
         {"record_set/name": None},
     ]
+
+
+def _make_png_bytes(color: tuple[int, int, int]) -> bytes:
+    """Creates minimal valid PNG bytes of a 2x2 solid-color image."""
+    buf = io.BytesIO()
+    Image.new("RGB", (2, 2), color=color).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+@parametrize_conforms_to()
+def test_cast_value_image_sequence(conforms_to):
+    ctx = Context(conforms_to=conforms_to)
+    red = _make_png_bytes((255, 0, 0))
+    blue = _make_png_bytes((0, 0, 255))
+
+    # 1D Python list of image bytes.
+    cast_list = field._cast_value(ctx, [red, blue], DataType.IMAGE_OBJECT)
+    assert len(cast_list) == 2
+    assert all(isinstance(img, Image.Image) for img in cast_list)
+    assert cast_list[0].getpixel((0, 0)) == (255, 0, 0)
+    assert cast_list[1].getpixel((0, 0)) == (0, 0, 255)
+
+    # 1D numpy object array of image bytes (as produced by PyArrow/Pandas Parquet).
+    arr = np.empty(2, dtype=object)
+    arr[0] = red
+    arr[1] = blue
+    cast_arr = field._cast_value(ctx, arr, DataType.IMAGE_OBJECT)
+    assert len(cast_arr) == 2
+    assert all(isinstance(img, Image.Image) for img in cast_arr)
+    assert cast_arr[1].getpixel((0, 0)) == (0, 0, 255)
+
+    # Nested 2D sequence of image bytes.
+    cast_nested = field._cast_value(ctx, [[red], [blue]], DataType.IMAGE_OBJECT)
+    assert len(cast_nested) == 2
+    assert cast_nested[0][0].getpixel((0, 0)) == (255, 0, 0)
+    assert cast_nested[1][0].getpixel((0, 0)) == (0, 0, 255)
+
+    # Sequence containing an already-decoded Image and a None entry.
+    existing = Image.new("RGB", (2, 2), color=(0, 255, 0))
+    cast_mixed = field._cast_value(ctx, [existing, None], DataType.IMAGE_OBJECT)
+    assert cast_mixed[0] is existing
+    assert cast_mixed[1] is None
+
+    # Invalid element type inside a sequence still raises ValueError.
+    with pytest.raises(ValueError, match="not accepted for an image"):
+        field._cast_value(ctx, [123], DataType.IMAGE_OBJECT)
+
+
+def test_readfields_image_sequence_is_array():
+    """Tests reading a Parquet-style sequence of images marked with isArray=True."""
+    ctx = Context(conforms_to=CroissantVersion.V_1_1)
+    red = _make_png_bytes((255, 0, 0))
+    green = _make_png_bytes((0, 255, 0))
+    blue = _make_png_bytes((0, 0, 255))
+
+    image_seq_field = Field(
+        ctx=ctx,
+        name="sensor_image",
+        id="default/sensor_image",
+        data_types=[DataType.IMAGE_OBJECT],
+        is_array=True,
+        array_shape="-1",
+        source=Source(
+            ctx=ctx,
+            file_set="parquet_files",
+            extract=Extract(column="sensor_image"),
+            transforms=[Transform(json_path="bytes")],
+        ),
+    )
+    record_set = RecordSet(
+        ctx=ctx,
+        name="default",
+        id="default",
+        fields=[image_seq_field],
+    )
+    read_fields = ReadFields(operations=Operations(), node=record_set)
+
+    # Row 0 uses a Python list of image dicts; Row 1 uses a numpy array of dicts.
+    arr_row = np.empty(1, dtype=object)
+    arr_row[0] = {"bytes": blue, "path": "2.png"}
+    df = pd.DataFrame(
+        {
+            "sensor_image": [
+                [{"bytes": red, "path": "0.png"}, {"bytes": green, "path": "1.png"}],
+                arr_row,
+            ]
+        }
+    )
+    records = list(read_fields.call(df))
+    assert len(records) == 2
+    assert len(records[0]["default/sensor_image"]) == 2
+    assert records[0]["default/sensor_image"][0].getpixel((0, 0)) == (255, 0, 0)
+    assert records[0]["default/sensor_image"][1].getpixel((0, 0)) == (0, 255, 0)
+    assert len(records[1]["default/sensor_image"]) == 1
+    assert records[1]["default/sensor_image"][0].getpixel((0, 0)) == (0, 0, 255)
+
+
+def test_readfields_nested_image_array_with_json_path():
+    """Tests 2D nested arrays of image dicts with jsonPath transform."""
+    ctx = Context(conforms_to=CroissantVersion.V_1_1)
+    red = _make_png_bytes((255, 0, 0))
+    blue = _make_png_bytes((0, 0, 255))
+
+    image_grid_field = Field(
+        ctx=ctx,
+        name="image_grid",
+        id="default/image_grid",
+        data_types=[DataType.IMAGE_OBJECT],
+        is_array=True,
+        array_shape="1,2",
+        source=Source(
+            ctx=ctx,
+            file_set="parquet_files",
+            extract=Extract(column="image_grid"),
+            transforms=[Transform(json_path="bytes")],
+        ),
+    )
+    record_set = RecordSet(
+        ctx=ctx,
+        name="default",
+        id="default",
+        fields=[image_grid_field],
+    )
+    read_fields = ReadFields(operations=Operations(), node=record_set)
+    df = pd.DataFrame(
+        {
+            "image_grid": [
+                [[{"bytes": red, "path": "r.png"}, {"bytes": blue, "path": "b.png"}]]
+            ]
+        }
+    )
+    records = list(read_fields.call(df))
+    assert len(records) == 1
+    grid = records[0]["default/image_grid"]
+    assert len(grid) == 1 and len(grid[0]) == 2
+    assert grid[0][0].getpixel((0, 0)) == (255, 0, 0)
+    assert grid[0][1].getpixel((0, 0)) == (0, 0, 255)

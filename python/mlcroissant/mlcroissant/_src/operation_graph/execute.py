@@ -71,7 +71,7 @@ def execute_operations_sequentially(record_set: str, operations: Operations):
                 operation(set_output_in_memory=True)
         except Exception as e:
             raise GenerationError(
-                "An error occured during the sequential generation of the dataset, more"
+                "An error occurred during the sequential generation of the dataset, more"
                 f" specifically during the operation {operation}"
             ) from e
 
